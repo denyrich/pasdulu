@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PasDulu — Preloved Try-On &amp; Fit Check</title>
+<style>
+:root{--ink:#1a1b1e;--mut:#868e96;--acc:#0ca678;--bg:#f8f9fa;--card:#fff;--red:#e03131}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:28px 20px 8px;max-width:1080px;margin:auto}h1{margin:0;font-size:34px}h1 span{color:var(--acc)}
+.sub{color:var(--mut);max-width:720px;line-height:1.5}
+#modeBanner{max-width:1080px;margin:10px auto;padding:10px 16px;border-radius:10px;background:#fff3bf;border:1px solid #fab005;font-weight:600;display:none}
+main{max-width:1080px;margin:auto;padding:12px 20px 60px;display:grid;grid-template-columns:1.4fr 1fr;gap:22px}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{background:var(--card);border:2px solid #e9ecef;border-radius:14px;padding:14px;cursor:pointer}
+.card.sel{border-color:var(--acc);box-shadow:0 4px 18px rgba(12,166,120,.18)}
+.swatch{height:110px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:40px}
+.price{font-weight:700;color:var(--acc)}.meta{color:var(--mut);font-size:13px;line-height:1.45}
+.panel{background:var(--card);border:1px solid #e9ecef;border-radius:14px;padding:18px;height:fit-content}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input[type=number],input[type=url]{width:100%;padding:9px;border:1px solid #ced4da;border-radius:8px}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+button{width:100%;margin-top:16px;padding:13px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+button:disabled{background:#adb5bd}
+.check{font-weight:400;font-size:13px;display:flex;gap:8px;align-items:flex-start}
+#result{margin-top:16px}#result img{width:100%;border-radius:12px}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800}
+.badge.mock{background:var(--red);color:#fff}.badge.live{background:var(--acc);color:#fff}
+.fit{margin-top:10px;background:#e6fcf5;border-radius:10px;padding:12px;line-height:1.5}
+.score{font-size:30px;font-weight:800;color:var(--acc)}
+.err{color:var(--red);font-weight:600;margin-top:10px}
+</style></head><body>
+<header><h1>Pas<span>Dulu</span></h1>
+<p class="sub">Preloved clothes exist in <b>one size only</b> — no M/L to swap into. PasDulu lets you
+<b>see it on you</b> (Clothsy AI virtual try-on) and <b>check the real measurements</b> against your body
+before you buy, so one-off thrift finds don't become wrong-size regrets.</p></header>
+<div id="modeBanner">⚠️ MOCK MODE — Clothsy API key not configured yet. Results below are labelled placeholders, NOT AI renders.</div>
+<main>
+<section><h2>1 · Pick a preloved piece</h2><div class="grid" id="catalog"></div></section>
+<section class="panel"><h2>2 · Try it on</h2>
+<label>Your photo (adult, clear, one person)</label><input type="file" id="person" accept="image/jpeg,image/png">
+<label>Garment photo (optional if seller image URL below)</label><input type="file" id="garment" accept="image/jpeg,image/png">
+<label>…or garment image URL (public HTTPS)</label><input type="url" id="garmentUrl" placeholder="https://…">
+<div class="row">
+<div><label>Chest (cm)</label><input type="number" id="chest" value="94"></div>
+<div><label>Waist (cm)</label><input type="number" id="waist" value="76"></div>
+<div><label>Height (cm)</label><input type="number" id="height" value="170"></div></div>
+<label class="check"><input type="checkbox" id="consent"> This is my photo / I have the photo owner's consent to process it for virtual try-on.</label>
+<label class="check"><input type="checkbox" id="adult"> I am 18 or older. No minors' images.</label>
+<button id="go">Try on + fit check</button>
+<div class="err" id="err"></div><div id="result"></div>
+<h3>Your lookbook</h3><div id="lookbook" class="meta">Saved looks appear here (this browser only).</div>
+</section></main>
+<script>
+let items=[],sel=null;
+const $=id=>document.getElementById(id);
+const idr=n=>'Rp'+n.toLocaleString('id-ID');
+fetch('/api/health').then(r=>r.json()).then(h=>{if(h.mock)$('modeBanner').style.display='block'});
+fetch('/api/catalog').then(r=>r.json()).then(d=>{items=d.items;sel=items[0].id;render()});
+function render(){$('catalog').innerHTML=items.map(i=>`
+<div class="card ${i.id===sel?'sel':''}" onclick="sel='${i.id}';render()">
+<div class="swatch" style="background:${i.color}">👕</div>
+<h3>${i.title}</h3><div class="price">${idr(i.priceIdr)}</div>
+<div class="meta">${i.condition}<br>Seller: ${i.seller} · one-off, single size<br>
+${Object.entries(i.measurements).map(([k,v])=>k+' '+v+' cm').join(' · ')}</div></div>`).join('')}
+// Re-encode to JPEG via canvas: strips EXIF/GPS, caps size for the 4MB API limit.
+function toJpeg(file){return new Promise((res,rej)=>{if(!file)return res(null);
+const img=new Image();img.onload=()=>{const s=Math.min(1,1600/Math.max(img.width,img.height));
+const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;
+c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.88))};
+img.onerror=rej;img.src=URL.createObjectURL(file)})}
+$('go').onclick=async()=>{$('err').textContent='';$('go').disabled=true;$('go').textContent='Working…';
+try{
+const body={itemId:sel,consent:$('consent').checked,adult:$('adult').checked,
+personDataUrl:await toJpeg($('person').files[0]),garmentDataUrl:await toJpeg($('garment').files[0]),
+garmentUrl:$('garmentUrl').value.trim()||undefined,
+body:{chest:+$('chest').value,waist:+$('waist').value,height:+$('height').value}};
+const r=await fetch('/api/tryon',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const d=await r.json();if(!r.ok)throw new Error(d.error||'Failed');
+$('result').innerHTML=`<span class="badge ${d.mode}">${d.mode.toUpperCase()}</span> <b>${d.title}</b>
+<img src="${d.resultUrl}" alt="Try-on result"><div class="meta">${d.aiLabel}. ${d.label||''}</div>
+${d.fit?`<div class="fit"><span class="score">${d.fit.score}/100</span> <b>${d.fit.verdict}</b><br>
+${d.fit.measuredOn}: garment ${d.fit.garmentCm} cm vs you ${d.fit.bodyCm} cm (ease ${d.fit.easeCm} cm).<br>
+${d.fit.advice} ${d.fit.lengthNote||''}</div>`:''}
+<button onclick="saveLook('${d.title.replace(/'/g,'')}','${d.mode}')">Save to lookbook</button>`;
+}catch(e){$('err').textContent=e.message}
+$('go').disabled=false;$('go').textContent='Try on + fit check'};
+function saveLook(title,mode){const lb=JSON.parse(localStorage.getItem('pasdulu')||'[]');
+lb.unshift({title,mode,at:new Date().toISOString()});localStorage.setItem('pasdulu',JSON.stringify(lb));showLb()}
+function showLb(){const lb=JSON.parse(localStorage.getItem('pasdulu')||'[]');
+if(lb.length)$('lookbook').innerHTML=lb.map(l=>`• ${l.title} (${l.mode}) — ${l.at.slice(0,10)}`).join('<br>')}
+showLb();
+</script></body></html>

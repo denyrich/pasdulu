@@ -1,0 +1,1 @@
+{"name":"pasdulu","version":"0.1.0","private":true,"description":"PasDulu — preloved try-on & fit check (HackTheFashion Global'26)","type":"commonjs","scripts":{"start":"node server.js","test":"node --test"},"engines":{"node":">=18"}}
